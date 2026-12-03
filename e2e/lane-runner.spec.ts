@@ -32,19 +32,31 @@ test.describe('Lane Runner', () => {
   test('touch controls move the runner on a phone viewport', async ({ page }, info) => {
     test.skip(info.project.name !== 'mobile', 'touch input is exercised on the phone project');
     await startSoloRun(page);
+
     const game = page.getByTestId('lane-runner');
+    const canvas = page.getByTestId('lane-canvas');
+
+    await canvas.scrollIntoViewIfNeeded();
     await expect(game).toHaveAttribute('data-phase', 'running', { timeout: 15_000 });
     await expect(game).toHaveAttribute('data-lane', '1');
-    const box = (await page.getByTestId('lane-canvas').boundingBox())!;
-    const y = box.y + box.height / 2;
-    await page.touchscreen.tap(box.x + box.width * 0.85, y); // right half
-    await expect(game).toHaveAttribute('data-lane', '2');
-    await page.waitForTimeout(150); // stay under the input-rate limit between taps
-    await page.touchscreen.tap(box.x + box.width * 0.15, y); // left half
+
+    await canvas.tap({ position: { x: 20, y: 80 } });
+    await expect(game).toHaveAttribute('data-lane', '0');
+
+    await page.waitForTimeout(150);
+
+    const size = await canvas.boundingBox();
+    if (!size) throw new Error('Lane Runner canvas is missing');
+
+    await canvas.tap({
+      position: { x: size.width - 20, y: 80 },
+    });
     await expect(game).toHaveAttribute('data-lane', '1');
-    // The on-screen buttons are real touch targets.
-    const h = await page.getByRole('button', { name: 'Move left' }).evaluate((el) => el.getBoundingClientRect().height);
+
+    const h = await page.getByRole('button', { name: 'Move left' })
+      .evaluate((el) => el.getBoundingClientRect().height);
     expect(h).toBeGreaterThanOrEqual(44);
+
     await noHorizontalScroll(page);
   });
 
